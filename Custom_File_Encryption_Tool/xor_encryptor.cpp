@@ -22,3 +22,93 @@ void encryptDecryptFile(const std::string& inputFilePath, const std::string& out
         // Beende die Funktion sofort, weil wir ohne Eingabedatei nicht weitermachen können (Zakończ funkcję od razu, bo bez pliku wejściowego nie możemy iść dalej)
         return;
     }
+
+    // Springe ans Ende der Datei, um ihre Größe in Bytes herauszufinden (Przeskocz na koniec pliku, aby sprawdzić jego rozmiar w bajtach)
+    inputFile.seekg(0, std::ios::end);
+    // Speichere die Position am Ende der Datei als Gesamtgröße in Bytes (Zapisz pozycję na końcu pliku jako całkowity rozmiar w bajtach)
+    std::streamsize fileSize = inputFile.tellg();
+    // Springe wieder zurück an den Anfang der Datei (Byte Nummer 0), damit wir alles von vorne lesen können (Wróć z powrotem na początek pliku, aby przeczytać całość od nowa)
+    inputFile.seekg(0, std::ios::beg);
+
+    // Erstelle einen Vektor aus unsigned char mit genau so vielen Plätzen, wie die Datei Bytes hat (Stwórz wektor typu unsigned char o dokładnie takiej liczbie miejsc, ile bajtów ma plik)
+    std::vector<unsigned char> fileBytes(static_cast<size_t>(fileSize));
+
+    // Prüfe, ob die Datei nicht leer ist (Sprawdź, czy plik nie jest pusty)
+    if (fileSize > 0) {
+        // Lese alle Bytes der Datei auf einmal in unseren Vektor ein (Wczytaj wszystkie bajty z pliku naraz do naszego wektora)
+        inputFile.read(reinterpret_cast<char*>(fileBytes.data()), fileSize);
+    }
+
+    // Schließe die Eingabedatei ordentlich, um Systemressourcen freizugeben (Zamknij porządnie plik wejściowy, aby zwolnić zasoby systemu)
+    inputFile.close();
+
+    // Hole die Länge des geheimen Schlüssels als vorzeichenlose Zahl (size_t) (Pobierz długość tajnego klucza jako liczbę bez znaku)
+    size_t keyLength = key.length();
+
+    // Prüfe, ob der Schlüssel nicht leer ist, damit wir nicht durch 0 teilen (Sprawdź, czy klucz nie jest pusty, aby nie dzielić przez 0)
+    if (keyLength == 0) {
+        // Gib einen Fehler aus, wenn kein Schlüssel angegeben wurde (Wypisz błąd, jeśli nie podano klucza)
+        std::cerr << "Error: Key cannot be empty!\n";
+        // Beende die Funktion vorzeitig (Zakończ funkcję przedwcześnie)
+        return;
+    }
+
+    // Gehe mit einer Schleife durch jedes einzelne Byte im Vektor (Przejdź pętlą przez każdy pojedynczy bajt w wektorze)
+    for (size_t i = 0; i < fileBytes.size(); ++i) {
+        // Wähle das passende Zeichen aus dem Schlüssel (mit Modulo % wiederholt es sich von vorne) (Wybierz odpowiedni znak z klucza - dzięki modulo % powtarza się od początku)
+        unsigned char keyByte = static_cast<unsigned char>(key[i % keyLength]);
+        // Verknüpfe das aktuelle Datei-Byte mit dem Schlüssel-Byte per XOR (^) und überschreibe das Byte (Połącz aktualny bajt pliku z bajtem klucza przez XOR i nadpisz bajt)
+        fileBytes[i] = fileBytes[i] ^ keyByte;
+    }
+
+    // Öffne die Ausgabedatei im Binärmodus zum Schreiben (std::ofstream) (Otwórz plik wyjściowy w trybie binarnym do zapisu)
+    std::ofstream outputFile(outputFilePath, std::ios::binary);
+
+    // Prüfe, ob die Ausgabedatei geöffnet werden konnte (Sprawdź, czy plik wyjściowy udało się otworzyć)
+    if (!outputFile.is_open()) {
+        // Gib eine Fehlermeldung aus, wenn das Schreiben nicht möglich ist (Wypisz błąd, jeśli nie można zapisać pliku)
+        std::cerr << "Error: Could not create output file " << outputFilePath << "!\n";
+        // Beende die Funktion vorzeitig (Zakończ funkcję przedwcześnie)
+        return;
+    }
+
+    // Prüfe, ob es Bytes zum Schreiben gibt (Sprawdź, czy są bajty do zapisania)
+    if (!fileBytes.empty()) {
+        // Schreibe alle veränderten Bytes in die neue Datei (Zapisz wszystkie zmienione bajty do nowego pliku)
+        outputFile.write(reinterpret_cast<const char*>(fileBytes.data()), static_cast<std::streamsize>(fileBytes.size()));
+    }
+
+    // Schließe die Ausgabedatei ordentlich (Zamknij porządnie plik wyjściowy)
+    outputFile.close();
+
+    // Gib eine Erfolgsmeldung mit dem Namen der Ausgabedatei aus (Wypisz komunikat o sukcesie z nazwą pliku wyjściowego)
+    std::cout << "Success! Output saved to: " << outputFilePath << "\n\n";
+}
+
+// Die Hauptfunktion main(), mit der jedes C++-Programm startet (Główna funkcja main(), od której zaczyna się każdy program w C++)
+int main() {
+    // Lege den Namen für unsere Testdatei fest (Ustal nazwę dla naszego pliku testowego)
+    std::string testFilename = "secret_message.txt";
+    // Lege den geheimen Schlüssel für das XOR-Verfahren fest (Ustal tajny klucz do szyfrowania XOR)
+    std::string secretKey = "SuperSecretKey123";
+    // Lege den Namen für die verschlüsselte Datei fest (Ustal nazwę dla zaszyfrowanego pliku)
+    std::string encryptedFilename = "encrypted_file.enc";
+    // Lege den Namen für die wieder entschlüsselte Datei fest (Ustal nazwę dla ponownie odszyfrowanego pliku)
+    std::string decryptedFilename = "decrypted_message.txt";
+
+    // Öffne eine Datei zum Schreiben von normalem Text (Otwórz plik do zapisu zwykłego tekstu)
+    std::ofstream sampleFile(testFilename);
+    // Schreibe die Testnachricht in die Datei (Wpisz wiadomość testową do pliku)
+    sampleFile << "Top Secret Portfolio Project: Python and C++ rule!";
+    // Schließe die Testdatei (Zamknij plik testowy)
+    sampleFile.close();
+
+    // Schritt 1: Verschlüssele die Testdatei in eine neue Datei (Krok 1: Zaszyfruj plik testowy do nowego pliku)
+    encryptDecryptFile(testFilename, encryptedFilename, secretKey);
+
+    // Schritt 2: Entschlüssele die verschlüsselte Datei zurück in Klartext (Krok 2: Odszyfruj zaszyfrowany plik z powrotem do czytelnego tekstu)
+    encryptDecryptFile(encryptedFilename, decryptedFilename, secretKey);
+
+    // Gib 0 zurück, um dem Betriebssystem zu signalisieren, dass alles fehlerfrei lief (Zwróć 0, aby zasygnalizować systemowi operacyjnemu, że wszystko poszło bez błędu)
+    return 0;
+}
