@@ -7,6 +7,23 @@
 // Binde die string-Bibliothek ein, um Texte wie Dateinamen oder Passwörter zu speichern (Dołącz bibliotekę string, aby przechowywać teksty takie jak nazwy plików czy hasła)
 #include <string>
 
+bool processFile(const std::string& inputPath, const std::string& outputPath, const std::string& key) {
+    std::ifstream inputFile(inputPath, std::ios::binary);
+    if (!inputFile.is_open()) {
+        std::cerr << "Fehler: Konnte Eingabedatei nicht oeffnen: " << inputPath << "\n";
+        return false;
+    }
+
+    inputFile.seekg(0, std::ios::end);
+    std::streamsize fileSize = inputFile.tellg();
+    inputFile.seekg(0, std::ios::beg);
+
+    if (fileSize < 0) {
+        std::cerr << "Fehler: Ungueltige Dateigroesse.\n";
+        return false;
+    }
+}
+
 // Definiere eine Funktion, die eine Datei verschlüsselt oder entschlüsselt (Zdefiniuj funkcję, która szyfruje lub deszyfruje plik)
 void encryptDecryptFile(const std::string& inputFilePath, const std::string& outputFilePath, const std::string& key) {
     // Gib auf dem Bildschirm aus, welche Datei gerade bearbeitet wird (Wypisz na ekranie, który plik jest aktualnie przetwarzany)
