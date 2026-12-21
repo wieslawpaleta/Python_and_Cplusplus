@@ -1,105 +1,110 @@
-// Binde die iostream-Bibliothek ein, damit wir Texte in der Konsole ausgeben können (Dołącz bibliotekę iostream, aby móc wypisywać tekst w konsoli)
+// Binde iostream ein, um Ausgaben wie Statusmeldungen in der Konsole anzuzeigen (Dołącz iostream, aby wypisywać komunikaty statusu w konsoli)
 #include <iostream>
-// Binde die fstream-Bibliothek ein, um Dateien zu lesen und zu schreiben (Dołącz bibliotekę fstream, aby czytać i zapisywać pliki)
+// Binde fstream ein, um Dateien binär zu lesen und zu schreiben (Dołącz fstream, aby czytać i zapisywać pliki binarnie)
 #include <fstream>
-// Binde die vector-Bibliothek ein, damit wir eine dynamische Liste von Bytes nutzen können (Dołącz bibliotekę vector, aby móc używać dynamicznej listy bajtów)
+// Binde vector ein, um die Rohdaten (Bytes) der Datei dynamisch zu speichern (Dołącz vector, aby dynamicznie przechowywać surowe dane - bajty - pliku)
 #include <vector>
-// Binde die string-Bibliothek ein, um Texte wie Dateinamen oder Passwörter zu speichern (Dołącz bibliotekę string, aby przechowywać teksty takie jak nazwy plików czy hasła)
+// Binde string ein, um Pfade, Modi und Schlüssel komfortabel zu verarbeiten (Dołącz string, aby wygodnie obsługiwać ścieżki, tryby i klucze)
 #include <string>
 
+// Funktion, die eine Datei per XOR-Verfahren verschlüsselt oder entschlüsselt (Funkcja, która szyfruje lub deszyfruje plik metodą XOR)
 bool processFile(const std::string& inputPath, const std::string& outputPath, const std::string& key) {
+    // Öffne die Eingabedatei im Binärmodus (Otwórz plik wejściowy w trybie binarnym)
     std::ifstream inputFile(inputPath, std::ios::binary);
+    // Prüfe, ob das Öffnen fehlgeschlagen ist (Sprawdź, czy otwarcie pliku się nie udało)
     if (!inputFile.is_open()) {
+        // Schreibe die Fehlermeldung auf den Fehlerkanal std::cerr (Wypisz komunikat o błędzie na kanał błędów std::cerr)
         std::cerr << "Fehler: Konnte Eingabedatei nicht oeffnen: " << inputPath << "\n";
+        // Gib false zurück, um einen Misserfolg zu melden (Zwróć false, aby zgłosić niepowodzenie)
         return false;
     }
 
+    // Springe ans Ende der Datei, um ihre Größe zu messen (Przeskocz na koniec pliku, aby zmierzyć jego rozmiar)
     inputFile.seekg(0, std::ios::end);
+    // Speichere die Dateigröße in Bytes (Zapisz rozmiar pliku w bajtach)
     std::streamsize fileSize = inputFile.tellg();
+    // Springe zurück an den Anfang der Datei (Wróć na początek pliku)
     inputFile.seekg(0, std::ios::beg);
 
+    // Prüfe auf negative Dateigröße als Sicherheitsnetz (Sprawdź ujemny rozmiar pliku jako zabezpieczenie)
     if (fileSize < 0) {
+        // Melde den Lesefehler (Zgłoś błąd odczytu)
         std::cerr << "Fehler: Ungueltige Dateigroesse.\n";
+        // Beende mit false (Zakończ z wynikiem false)
         return false;
     }
-}
 
-// Definiere eine Funktion, die eine Datei verschlüsselt oder entschlüsselt (Zdefiniuj funkcję, która szyfruje lub deszyfruje plik)
-void encryptDecryptFile(const std::string& inputFilePath, const std::string& outputFilePath, const std::string& key) {
-    // Gib auf dem Bildschirm aus, welche Datei gerade bearbeitet wird (Wypisz na ekranie, który plik jest aktualnie przetwarzany)
-    std::cout << "Processing file: " << inputFilePath << "...\n";
+    // Erstelle einen Vektor mit Platz für alle Bytes der Datei (Utwórz wektor z miejscem na wszystkie bajty pliku)
+    std::vector<unsigned char> buffer(static_cast<size_t>(fileSize));
 
-    // Öffne die Eingabedatei im Binärmodus (std::ios::binary) zum Lesen (std::ifstream) (Otwórz plik wejściowy w trybie binarnym do odczytu)
-    std::ifstream inputFile(inputFilePath, std::ios::binary);
-
-    // Prüfe, ob die Datei wirklich geöffnet werden konnte, z. B. weil sie existiert (Sprawdź, czy plik udało się faktycznie otworzyć, np. ponieważ istnieje)
-    if (!inputFile.is_open()) {
-        // Gib eine Fehlermeldung aus, falls die Datei nicht geöffnet werden konnte (Wypisz komunikat o błędzie, jeśli nie udało się otworzyć pliku)
-        std::cerr << "Error: Could not open file " << inputFilePath << "!\n";
-        // Beende die Funktion sofort, weil wir ohne Eingabedatei nicht weitermachen können (Zakończ funkcję od razu, bo bez pliku wejściowego nie możemy iść dalej)
-        return;
-    }
-
-    // Springe ans Ende der Datei, um ihre Größe in Bytes herauszufinden (Przeskocz na koniec pliku, aby sprawdzić jego rozmiar w bajtach)
-    inputFile.seekg(0, std::ios::end);
-    // Speichere die Position am Ende der Datei als Gesamtgröße in Bytes (Zapisz pozycję na końcu pliku jako całkowity rozmiar w bajtach)
-    std::streamsize fileSize = inputFile.tellg();
-    // Springe wieder zurück an den Anfang der Datei (Byte Nummer 0), damit wir alles von vorne lesen können (Wróć z powrotem na początek pliku, aby przeczytać całość od nowa)
-    inputFile.seekg(0, std::ios::beg);
-
-    // Erstelle einen Vektor aus unsigned char mit genau so vielen Plätzen, wie die Datei Bytes hat (Stwórz wektor typu unsigned char o dokładnie takiej liczbie miejsc, ile bajtów ma plik)
-    std::vector<unsigned char> fileBytes(static_cast<size_t>(fileSize));
-
-    // Prüfe, ob die Datei nicht leer ist (Sprawdź, czy plik nie jest pusty)
+    // Lese nur dann, wenn die Datei nicht leer ist (Czytaj tylko wtedy, gdy plik nie jest pusty)
     if (fileSize > 0) {
-        // Lese alle Bytes der Datei auf einmal in unseren Vektor ein (Wczytaj wszystkie bajty z pliku naraz do naszego wektora)
-        inputFile.read(reinterpret_cast<char*>(fileBytes.data()), fileSize);
+        // Kopiere alle Bytes in den Vektor (Skopiuj wszystkie bajty do wektora)
+        inputFile.read(reinterpret_cast<char*>(buffer.data()), fileSize);
+        // Prüfe, ob beim Lesen ein Fehler auftrat (Sprawdź, czy podczas odczytu wystąpił błąd)
+        if (!inputFile) {
+            // Gib eine Fehlermeldung aus (Wypisz komunikat o błędzie)
+            std::cerr << "Fehler: Beim Lesen der Datei ist ein Problem aufgetreten.\n";
+            // Beende mit false (Zakończ z wynikiem false)
+            return false;
+        }
     }
 
-    // Schließe die Eingabedatei ordentlich, um Systemressourcen freizugeben (Zamknij porządnie plik wejściowy, aby zwolnić zasoby systemu)
+    // Schließe die Eingabedatei (Zamknij plik wejściowy)
     inputFile.close();
 
-    // Hole die Länge des geheimen Schlüssels als vorzeichenlose Zahl (size_t) (Pobierz długość tajnego klucza jako liczbę bez znaku)
-    size_t keyLength = key.length();
-
-    // Prüfe, ob der Schlüssel nicht leer ist, damit wir nicht durch 0 teilen (Sprawdź, czy klucz nie jest pusty, aby nie dzielić przez 0)
+    // Speichere die Länge des Schlüssels (Zapisz długość klucza)
+    const size_t keyLength = key.size();
+    // Verhindere eine Division durch Null bei leerem Schlüssel (Zapobiegnij dzieleniu przez zero przy pustym kluczu)
     if (keyLength == 0) {
-        // Gib einen Fehler aus, wenn kein Schlüssel angegeben wurde (Wypisz błąd, jeśli nie podano klucza)
-        std::cerr << "Error: Key cannot be empty!\n";
-        // Beende die Funktion vorzeitig (Zakończ funkcję przedwcześnie)
-        return;
+        // Informiere den Nutzer über den fehlenden Schlüssel (Poinformuj użytkownika o braku klucza)
+        std::cerr << "Fehler: Der Schluessel darf nicht leer sein.\n";
+        // Beende mit false (Zwróć false)
+        return false;
     }
 
-    // Gehe mit einer Schleife durch jedes einzelne Byte im Vektor (Przejdź pętlą przez każdy pojedynczy bajt w wektorze)
-    for (size_t i = 0; i < fileBytes.size(); ++i) {
-        // Wähle das passende Zeichen aus dem Schlüssel (mit Modulo % wiederholt es sich von vorne) (Wybierz odpowiedni znak z klucza - dzięki modulo % powtarza się od początku)
-        unsigned char keyByte = static_cast<unsigned char>(key[i % keyLength]);
-        // Verknüpfe das aktuelle Datei-Byte mit dem Schlüssel-Byte per XOR (^) und überschreibe das Byte (Połącz aktualny bajt pliku z bajtem klucza przez XOR i nadpisz bajt)
-        fileBytes[i] = fileBytes[i] ^ keyByte;
+    // Verarbeite jedes Byte mit dem XOR-Operator (Przetwórz każdy bajt operatorem XOR)
+    for (size_t i = 0; i < buffer.size(); ++i) {
+        // Hole das passende Schlüsselbyte zyklisch mit Modulo % (Pobierz odpowiedni bajt klucza cyklicznie za pomocą modulo %)
+        const unsigned char keyByte = static_cast<unsigned char>(key[i % keyLength]);
+        // Wende XOR an (Zastosuj operację XOR)
+        buffer[i] ^= keyByte;
     }
 
-    // Öffne die Ausgabedatei im Binärmodus zum Schreiben (std::ofstream) (Otwórz plik wyjściowy w trybie binarnym do zapisu)
-    std::ofstream outputFile(outputFilePath, std::ios::binary);
-
-    // Prüfe, ob die Ausgabedatei geöffnet werden konnte (Sprawdź, czy plik wyjściowy udało się otworzyć)
+    // Öffne die Ausgabedatei im Binärmodus (Otwórz plik wyjściowy w trybie binarnym)
+    std::ofstream outputFile(outputPath, std::ios::binary);
+    // Prüfe, ob die Ausgabedatei erstellt werden konnte (Sprawdź, czy udało się utworzyć plik wyjściowy)
     if (!outputFile.is_open()) {
-        // Gib eine Fehlermeldung aus, wenn das Schreiben nicht möglich ist (Wypisz błąd, jeśli nie można zapisać pliku)
-        std::cerr << "Error: Could not create output file " << outputFilePath << "!\n";
-        // Beende die Funktion vorzeitig (Zakończ funkcję przedwcześnie)
-        return;
+        // Gib einen Fehler aus (Wypisz błąd)
+        std::cerr << "Fehler: Konnte Ausgabedatei nicht erstellen: " << outputPath << "\n";
+        // Beende mit false (Zwróć false)
+        return false;
     }
 
-    // Prüfe, ob es Bytes zum Schreiben gibt (Sprawdź, czy są bajty do zapisania)
-    if (!fileBytes.empty()) {
-        // Schreibe alle veränderten Bytes in die neue Datei (Zapisz wszystkie zmienione bajty do nowego pliku)
-        outputFile.write(reinterpret_cast<const char*>(fileBytes.data()), static_cast<std::streamsize>(fileBytes.size()));
+    // Schreibe den Puffer nur, wenn er Daten enthält (Zapisz bufor tylko wtedy, gdy zawiera dane)
+    if (!buffer.empty()) {
+        // Schreibe alle Bytes in die Zieldatei (Zapisz wszystkie bajty do pliku docelowego)
+        outputFile.write(reinterpret_cast<const char*>(buffer.data()), static_cast<std::streamsize>(buffer.size()));
+        // Prüfe, ob beim Schreiben ein Fehler auftrat (Sprawdź, czy podczas zapisu wystąpił błąd)
+        if (!outputFile) {
+            // Gib einen Fehler aus (Wypisz błąd)
+            std::cerr << "Fehler: Beim Schreiben der Ausgabedatei ist ein Problem aufgetreten.\n";
+            // Beende mit false (Zwróć false)
+            return false;
+        }
     }
 
-    // Schließe die Ausgabedatei ordentlich (Zamknij porządnie plik wyjściowy)
+    // Schließe die Ausgabedatei (Zamknij plik wyjściowy)
     outputFile.close();
+    // Signalisiere Erfolg (Zasygnalizuj sukces)
+    return true;
+}
 
-    // Gib eine Erfolgsmeldung mit dem Namen der Ausgabedatei aus (Wypisz komunikat o sukcesie z nazwą pliku wyjściowego)
-    std::cout << "Success! Output saved to: " << outputFilePath << "\n\n";
+// Zeige eine kurze Hilfe an, wenn Argumente fehlen (Wyświetl krótką pomoc, gdy brakuje argumentów)
+void printUsage() {
+    // Erkläre die erwartete Syntax (Wyjaśnij oczekiwaną składnię)
+    std::cout << "Verwendung:\n"
+              << "  xor_encryptor <encrypt|decrypt> <eingabe> <ausgabe> <schluessel>\n";
 }
 
 // Die Hauptfunktion main(), mit der jedes C++-Programm startet (Główna funkcja main(), od której zaczyna się każdy program w C++)
