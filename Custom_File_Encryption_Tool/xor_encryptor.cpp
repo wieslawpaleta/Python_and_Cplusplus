@@ -107,30 +107,41 @@ void printUsage() {
               << "  xor_encryptor <encrypt|decrypt> <eingabe> <ausgabe> <schluessel>\n";
 }
 
-// Die Hauptfunktion main(), mit der jedes C++-Programm startet (Główna funkcja main(), od której zaczyna się każdy program w C++)
-int main() {
-    // Lege den Namen für unsere Testdatei fest (Ustal nazwę dla naszego pliku testowego)
-    std::string testFilename = "secret_message.txt";
-    // Lege den geheimen Schlüssel für das XOR-Verfahren fest (Ustal tajny klucz do szyfrowania XOR)
-    std::string secretKey = "SuperSecretKey123";
-    // Lege den Namen für die verschlüsselte Datei fest (Ustal nazwę dla zaszyfrowanego pliku)
-    std::string encryptedFilename = "encrypted_file.enc";
-    // Lege den Namen für die wieder entschlüsselte Datei fest (Ustal nazwę dla ponownie odszyfrowanego pliku)
-    std::string decryptedFilename = "decrypted_message.txt";
+// Einstiegspunkt mit Kommandozeilenargumenten (Punkt wejścia z argumentami wiersza poleceń)
+int main(int argc, char* argv[]) {
+    // Prüfe, ob genau 5 Argumente (inkl. Programmname) übergeben wurden (Sprawdź, czy przekazano dokładnie 5 argumentów - włącznie z nazwą programu)
+    if (argc != 5) {
+        // Zeige die Hilfe an (Wyświetl pomoc)
+        printUsage();
+        // Beende mit Fehlercode 1 (Zakończ z kodem błędu 1)
+        return 1;
+    }
 
-    // Öffne eine Datei zum Schreiben von normalem Text (Otwórz plik do zapisu zwykłego tekstu)
-    std::ofstream sampleFile(testFilename);
-    // Schreibe die Testnachricht in die Datei (Wpisz wiadomość testową do pliku)
-    sampleFile << "Top Secret Portfolio Project: Python and C++ rule!";
-    // Schließe die Testdatei (Zamknij plik testowy)
-    sampleFile.close();
+    // Wandle den Modus-Argument in einen std::string um (Zamień argument trybu na std::string)
+    const std::string mode = argv[1];
+    // Speichere den Eingabepfad (Zapisz ścieżkę wejściową)
+    const std::string inputPath = argv[2];
+    // Speichere den Ausgabepfad (Zapisz ścieżkę wyjściową)
+    const std::string outputPath = argv[3];
+    // Speichere den Schlüssel (Zapisz klucz)
+    const std::string key = argv[4];
 
-    // Schritt 1: Verschlüssele die Testdatei in eine neue Datei (Krok 1: Zaszyfruj plik testowy do nowego pliku)
-    encryptDecryptFile(testFilename, encryptedFilename, secretKey);
+    // Prüfe, ob der Modus gültig ist (Sprawdź, czy tryb jest prawidłowy)
+    if (mode != "encrypt" && mode != "decrypt") {
+        // Melde den ungültigen Modus (Zgłoś nieprawidłowy tryb)
+        std::cerr << "Fehler: Unbekannter Modus '" << mode << "'. Nutze 'encrypt' oder 'decrypt'.\n";
+        // Beende mit Fehlercode 1 (Zakończ z kodem błędu 1)
+        return 1;
+    }
 
-    // Schritt 2: Entschlüssele die verschlüsselte Datei zurück in Klartext (Krok 2: Odszyfruj zaszyfrowany plik z powrotem do czytelnego tekstu)
-    encryptDecryptFile(encryptedFilename, decryptedFilename, secretKey);
+    // Führe die Verschlüsselung oder Entschlüsselung aus (Wykonaj szyfrowanie lub deszyfrowanie)
+    if (!processFile(inputPath, outputPath, key)) {
+        // Beende mit Fehlercode 1 bei Misserfolg (Zakończ z kodem błędu 1 przy niepowodzeniu)
+        return 1;
+    }
 
-    // Gib 0 zurück, um dem Betriebssystem zu signalisieren, dass alles fehlerfrei lief (Zwróć 0, aby zasygnalizować systemowi operacyjnemu, że wszystko poszło bez błędu)
+    // Bestätige den Abschluss der Aktion (Potwierdź zakończenie operacji)
+    std::cout << (mode == "encrypt" ? "Verschluesselt: " : "Entschluesselt: ") << outputPath << "\n";
+    // Gib 0 für fehlerfreie Ausführung zurück (Zwróć 0 dla poprawnego wykonania)
     return 0;
 }
