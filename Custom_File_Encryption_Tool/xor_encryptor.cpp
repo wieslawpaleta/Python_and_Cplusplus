@@ -113,4 +113,66 @@ bool processFile(const std::string& mode, const std::string& inputPath, const st
     // Speichere die Länge des Schlüssels (Zapisz długość klucza)
     const size_t keyLength = key.size();
     std::vector<unsigned char> outputData;
-   
+
+    if (mode == 'encrypt') {
+        std::vector<unsigned char> header = hashToBytes(expectedKeyHash);
+        outputData.reserve(header.size() + inputData.size());
+        outputData.insert(outputData.end(), header.begin(), header.end());
+
+        for (size_t i = 0; i < inputData.size(); ++i) {
+            const unsigned char keyByte = static_cast<unsigned char>(key[i % keyLength]);
+            outputData.push_back(inputData[i] ^ keyByte);
+        }
+    } else {
+        if (inputData.size() < HASH_HEADER_SIZE) {
+            std::cerr << "Fehler: Datei ist zu klein fuer einen gueltigen Hash-Header.\n";
+            return false;
+        }
+
+        const uint64_t storedKeyHash = bytesToHash(inputData.data());
+
+        if (storedKeyHash != expectedKeyHash) {
+            std::cerr << "Fehler: Hash-Check fehl";
+            return false;
+        }
+        const size_t payloadSize = inputData.size() - HASH_HEADER_SIZE;
+        outputData.resize(payloadSize);
+
+        for (size_t i = 0; i < payloadSize; ++i) {
+            const unsigned char keyByte = static_cast<unsigned char>(key[i % keyLength]);
+            outputData[i] = inputData[HASH_HEADER_SIZE + i] ^ keyByte;
+        }
+    }
+
+    std::ofstream outputFile(outputPath, std::ios::binary);
+    if (!outputFile.is_open()) {
+        std::cerr << "Fehler: Konnte Ausgabedatei nicht erstellen: " << outputPath << "\n";
+        return false;
+    }
+
+    if (!outputData.empty()) {
+        outputFile.write(reinterpret_cast<const char*>(outputData.data()), static_cast<std::streamsize>(outputData.size());
+        if (!outputFile) {
+            std::cerr << "Fehler: Beim Schreiben der Ausgabedatei ist ein Problem";
+            return false;
+        }
+    }
+   outputFile.close();
+   return true;
+}
+
+int main(int argc, char* argv[]) {
+    if (argc != 5) {
+        printUsage();
+        return 1;
+    }
+
+    const std::string mode = argv[1];
+    const std::string inputPath = argv[2];
+    const std::string outputPath = argv[3];
+    const std::string key = argv[4];
+
+    if (mode != "encrypt" && mode != "decrypt") {
+        std::cerr << "Fehler:"
+    }
+}
