@@ -69,26 +69,26 @@ bool processFile(const std::string& mode, const std::string& inputPath, const st
 
     // Öffne die Eingabedatei im Binärmodus (Otwórz plik wejściowy w trybie binarnym)
     std::ifstream inputFile(inputPath, std::ios::binary);
-    // Prüfe, ob das Öffnen fehlgeschlagen ist (Sprawdź, czy otwarcie pliku się nie udało)
+    // Prüfe, ob das Öffnen geklappt hat (Sprawdź, czy otwarcie się udało)
     if (!inputFile.is_open()) {
-        // Schreibe die Fehlermeldung auf den Fehlerkanal std::cerr (Wypisz komunikat o błędzie na kanał błędów std::cerr)
+        // Melde den Lesefehler (Zgłoś błąd otwarcia)
         std::cerr << "Fehler: Konnte Eingabedatei nicht oeffnen: " << inputPath << "\n";
-        // Gib false zurück, um einen Misserfolg zu melden (Zwróć false, aby zgłosić niepowodzenie)
+        // Beende mit Fehler (Zakończ błędem)
         return false;
     }
 
-    // Springe ans Ende der Datei, um ihre Größe zu messen (Przeskocz na koniec pliku, aby zmierzyć jego rozmiar)
+    // Bestimme die Gesamtgröße der Eingabedatei (Ustal całkowity rozmiar pliku wejściowego)
     inputFile.seekg(0, std::ios::end);
-    // Speichere die Dateigröße in Bytes (Zapisz rozmiar pliku w bajtach)
-    std::streamsize fileSize = inputFile.tellg();
-    // Springe zurück an den Anfang der Datei (Wróć na początek pliku)
+    // Speichere die Größe in Bytes (Zapisz rozmiar w bajtach)
+    const std::streamsize fileSize = inputFile.tellg();
+    // Gehe zurück an den Anfang (Wróć na początek pliku)
     inputFile.seekg(0, std::ios::beg);
 
-    // Prüfe auf negative Dateigröße als Sicherheitsnetz (Sprawdź ujemny rozmiar pliku jako zabezpieczenie)
+    // Prüfe auf ungültige Dateigröße (Sprawdź nieprawidłowy rozmiar pliku)
     if (fileSize < 0) {
-        // Melde den Lesefehler (Zgłoś błąd odczytu)
+        // Melde den Fehler (Zgłoś błąd)
         std::cerr << "Fehler: Ungueltige Dateigroesse.\n";
-        // Beende mit false (Zakończ z wynikiem false)
+        // Beende mit Fehler (Zakończ błędem)
         return false;
     }
 
@@ -109,70 +109,133 @@ bool processFile(const std::string& mode, const std::string& inputPath, const st
     // Schließe die Eingabedatei (Zamknij plik wejściowy)
     inputFile.close();
 
+    // Berechne den Hash des eingegebenen Schlüssels (Oblicz hasz podanego klucza)
     const uint64_t expectedKeyHash = computeKeyHash(key);
-    // Speichere die Länge des Schlüssels (Zapisz długość klucza)
+    // Speichere die Schlüssellänge für Modulo (Zapisz długość klucza dla modulo)
     const size_t keyLength = key.size();
+
+    // Bereite den Ausgabepuffer vor (Przygotuj bufor wyjściowy)
     std::vector<unsigned char> outputData;
 
-    if (mode == 'encrypt') {
+    // Zweig für Verschlüsselung (Gałąź dla szyfrowania)
+    if (mode == "encrypt") {
+        // Wandle den Schlüssel-Hash in 8 Header-Bytes um (Zamień hasz klucza na 8 bajtów nagłówka)
         std::vector<unsigned char> header = hashToBytes(expectedKeyHash);
+        // Reserviere Platz für Header + Nutzdaten (Zarezerwuj miejsce na nagłówek + dane)
         outputData.reserve(header.size() + inputData.size());
+        // Hänge den Header an den Anfang an (Dopisz nagłówek na początku)
         outputData.insert(outputData.end(), header.begin(), header.end());
 
+        // Verschlüssele jedes Byte der Nutzdaten mit XOR (Zaszyfruj każdy bajt danych przez XOR)
         for (size_t i = 0; i < inputData.size(); ++i) {
+            // Wähle passendes Schlüsselbyte (Wybierz odpowiedni bajt klucza)
             const unsigned char keyByte = static_cast<unsigned char>(key[i % keyLength]);
+            // Hänge XOR-verschlüsseltes Byte an (Dopisz bajt zaszyfrowany przez XOR)
             outputData.push_back(inputData[i] ^ keyByte);
         }
     } else {
+        // Zweig für Entschlüsselung: Prüfe, ob überhaupt ein Header vorhanden ist (Gałąź deszyfrowania: sprawdź, czy w ogóle jest nagłówek)
         if (inputData.size() < HASH_HEADER_SIZE) {
+            // Melde zu kurze Datei (Zgłoś zbyt krótki plik)
             std::cerr << "Fehler: Datei ist zu klein fuer einen gueltigen Hash-Header.\n";
+            // Beende mit Fehler (Zakończ błędem)
             return false;
         }
 
+        // Lese den gespeicherten Hash aus den ersten 8 Bytes (Odczytaj zapisany hasz z pierwszych 8 bajtów)
         const uint64_t storedKeyHash = bytesToHash(inputData.data());
 
+        // Vergleiche gespeicherten Hash und Hash des aktuellen Schlüssels (Porównaj zapisany hasz z haszem podanego klucza)
         if (storedKeyHash != expectedKeyHash) {
-            std::cerr << "Fehler: Hash-Check fehl";
+            // Warne bei falschem Schlüssel oder manipuliertem Header (Ostrzeż o złym kluczu lub zmienionym nagłówku)
+            std::cerr << "Fehler: Hash-Check fehlgeschlagen! Falscher Schluessel oder beschaedigter Header.\n";
+            // Breche ab, ohne die Ausgabedatei zu schreiben (Przerwij bez zapisywania pliku wyjściowego)
             return false;
         }
+
+        // Nutzdaten beginnen nach den 8 Header-Bytes (Dane użytkowe zaczynają się po 8 bajtach nagłówka)
         const size_t payloadSize = inputData.size() - HASH_HEADER_SIZE;
+        // Reserviere Platz für die entschlüsselten Bytes (Zarezerwuj miejsce na odszyfrowane bajty)
         outputData.resize(payloadSize);
 
+        // Entschlüssele jedes Byte mit demselben XOR-Schlüssel (Odszyfruj każdy bajt tym samym kluczem XOR)
         for (size_t i = 0; i < payloadSize; ++i) {
+            // Wähle passendes Schlüsselbyte (Wybierz odpowiedni bajt klucza)
             const unsigned char keyByte = static_cast<unsigned char>(key[i % keyLength]);
+            // Wende XOR auf den Nutzdaten-Byte nach dem Header an (Zastosuj XOR na bajcie danych po nagłówku)
             outputData[i] = inputData[HASH_HEADER_SIZE + i] ^ keyByte;
         }
     }
 
+    // Öffne die Ausgabedatei im Binärmodus (Otwórz plik wyjściowy w trybie binarnym)
     std::ofstream outputFile(outputPath, std::ios::binary);
+    // Prüfe, ob die Datei erstellt werden konnte (Sprawdź, czy udało się utworzyć plik)
     if (!outputFile.is_open()) {
+        // Melde Schreibfehler (Zgłoś błąd zapisu)
         std::cerr << "Fehler: Konnte Ausgabedatei nicht erstellen: " << outputPath << "\n";
+        // Beende mit Fehler (Zakończ błędem)
         return false;
     }
 
+    // Schreibe den gesamten Ausgabepuffer in die Datei (Zapisz cały bufor wyjściowy do pliku)
     if (!outputData.empty()) {
-        outputFile.write(reinterpret_cast<const char*>(outputData.data()), static_cast<std::streamsize>(outputData.size());
+        // Schreibe alle Bytes (Zapisz wszystkie bajty)
+        outputFile.write(reinterpret_cast<const char*>(outputData.data()), static_cast<std::streamsize>(outputData.size()));
+        // Prüfe den Stream-Status (Sprawdź stan strumienia)
         if (!outputFile) {
-            std::cerr << "Fehler: Beim Schreiben der Ausgabedatei ist ein Problem";
+            // Melde Schreibfehler (Zgłoś błąd zapisu)
+            std::cerr << "Fehler: Beim Schreiben der Ausgabedatei ist ein Problem aufgetreten.\n";
+            // Beende mit Fehler (Zakończ błędem)
             return false;
         }
     }
-   outputFile.close();
-   return true;
+    // Schließe die Ausgabedatei (Zamknij plik wyjściowy)
+    outputFile.close();
+
+    // Signalisiere Erfolg (Zasygnalizuj sukces)
+    return true;
 }
 
+// Zeige die korrekte CLI-Syntax an (Wyświetl poprawną składnię CLI)
+void printUsage() {
+    // Gib Hilfe aus (Wypisz pomoc)
+    std::cout << "Verwendung:\n"
+              << "  xor_encryptor <encrypt|decrypt> <eingabe> <ausgabe> <schluessel>\n";
+}
+
+// Einstiegspunkt des Programms (Punkt wejścia programu)
 int main(int argc, char* argv[]) {
+    // Prüfe die Anzahl der Argumente (Sprawdź liczbę argumentów)
     if (argc != 5) {
+        // Zeige Hilfe (Wyświetl pomoc)
         printUsage();
+        // Beende mit Fehlercode 1 (Zakończ z kodem błędu 1)
         return 1;
     }
 
+    // Lese Modus, Pfade und Schlüssel aus argv (Odczytaj tryb, ścieżki i klucz z argv)
     const std::string mode = argv[1];
     const std::string inputPath = argv[2];
     const std::string outputPath = argv[3];
     const std::string key = argv[4];
 
+    // Prüfe den Modus (Sprawdź tryb)
     if (mode != "encrypt" && mode != "decrypt") {
-        std::cerr << "Fehler:"
+        // Melde ungültigen Modus (Zgłoś nieprawidłowy tryb)
+        std::cerr << "Fehler: Unbekannter Modus '" << mode << "'. Nutze 'encrypt' oder 'decrypt'.\n";
+        // Beende mit Fehlercode 1 (Zakończ z kodem błędu 1)
+        return 1;
     }
+
+    // Führe die Operation mit Hash-Prüfung aus (Wykonaj operację ze sprawdzeniem hasza)
+    if (!processFile(mode, inputPath, outputPath, key)) {
+        // Beende bei Fehler (Zakończ przy błędzie)
+        return 1;
+    }
+
+    // Bestätige den Erfolg (Potwierdź sukces)
+    std::cout << (mode == "encrypt" ? "Verschluesselt (mit Header-Hash): " : "Entschluesselt (Hash OK): ")
+              << outputPath << "\n";
+    // Gib 0 für Erfolg zurück (Zwróć 0 dla sukcesu)
+    return 0;
 }
